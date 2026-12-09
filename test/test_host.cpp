@@ -414,10 +414,16 @@ int main(int argc, char** argv)
 		std::wstring png = dir + L"\\pic.png";
 		WriteText(png, "PNGDATA");
 		fake.log.clear();
-		fake.script.push_back(Const(200, R"({"id":"p","name":"pic.png"})"));
+		fake.script.push_back(Const(200, R"({"id":"p","name":"pic.png","modifiedTime":"2024-03-05T06:07:08.250Z"})"));
 		DriveFile up = drive.upload("root", "pic.png", png, "", nullptr);
 		check(up.id == "p" && fake.log.size() == 1 && fake.log[0].body.find("Content-Type: image/png") != std::string::npos
 			&& fake.log[0].body.find("\"mimeType\":\"image/png\"") != std::string::npos, "multipart upload sends MIME type");
+		check(fake.log[0].body.find("\"modifiedTime\":\"") != std::string::npos, "upload sends the local modification time");
+		{
+			WIN32_FILE_ATTRIBUTE_DATA fad{};
+			GetFileAttributesExW(png.c_str(), GetFileExInfoStandard, &fad);
+			check(filetime_to_rfc3339(fad.ftLastWriteTime) == "2024-03-05T06:07:08.250Z", "local mtime is aligned to Drive's after upload");
+		}
 		fake.log.clear();
 		fake.script.push_back(Const(500));
 		threw = false;

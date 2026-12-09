@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.0.7 - 2026-12-09
+
+- After an upload the local file's modification time is set to the value
+  Google Drive stored (millisecond precision), so Far's Compare folders shows
+  uploaded files as identical instead of "newer" by a fraction of a second.
+- Release packaging: the OAuth client is compiled into the DLL instead of
+  being shipped as a plain `GoogleDrive.client.json` file; the zip now also
+  contains `README.md` and `GoogleDrive.client.json.example`. CI refuses to
+  publish a release without a client.
+- Help and README: link to the GitHub repository, `Starred` pseudo-folder,
+  timestamp notes.
+
 ## 1.0.0.6 - 2026-11-11
 
 - Server-side copy and move between two Google Drive panels. F5 uses Drive's

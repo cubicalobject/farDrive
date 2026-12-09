@@ -4,12 +4,14 @@ Mounts your Google Drive as a Far Manager panel. Native C++ (x64), talks to the
 Google Drive REST API v3 directly through WinHTTP, signs in with OAuth 2.0
 (loopback + PKCE). No external tools or runtimes needed.
 
+Source, releases and issue tracker: <https://github.com/cubicalobject/farDrive>
+
 ## Features   𓆟
 
 | Key / action              | function                                                            |
 |---------------------------|---------------------------------------------------------------------|
 | F11, `gdrive:`, Alt+F1/F2 | Open the Drive panel (`gdrive:Folder\Sub` jumps to a folder)        |
-| F5 / F6                   | Copy / move Drive -> local and local -> Drive; F6 in Trash restores |
+| F5 / F6                   | Copy / move Drive <-> local, or Drive -> Drive on Google's side      |
 | Enter                     | Enter a folder; open a Google Doc/Sheet/Slides in the browser       |
 | F3 / F4                   | View / edit a Drive file (Google Docs are exported as text/CSV)     |
 | F7                        | Create a folder on Drive                                            |
@@ -20,10 +22,11 @@ Google Drive REST API v3 directly through WinHTTP, signs in with OAuth 2.0
 | Ctrl+L                    | Account e-mail, storage used / limit, current folder id             |
 | Esc                       | Cancels a running transfer (asks first)                             |
 
-Root folder shows `Shared with me`, `Shared drives` and `Trash` as pseudo-folders.
-Google Docs / Sheets / Slides are exported on download (default docx / xlsx / pptx,
-configurable). Uploads use multipart (< 5 MB) or resumable chunked upload with
-retry. Large files stream to/from disk; file modification times are preserved.
+Root folder shows `Starred`, `Shared with me`, `Shared drives` and `Trash` as
+pseudo-folders (F6 inside `Trash` restores). Google Docs / Sheets / Slides are
+exported on download (default docx / xlsx / pptx, configurable). Uploads use
+multipart (< 5 MB) or resumable chunked upload with retry. Large files stream
+to/from disk; file modification times are preserved.
 
 ## Installation (users)
 
@@ -32,6 +35,9 @@ Requirements: Far Manager 3 x64, build 6000 or newer (2022+).
 1. Download `GoogleDrive-<version>-x64.zip` from the [Releases page](https://github.com/cubicalobject/farDrive/releases).
 2. Extract it so that you get `<Far folder>\Plugins\GoogleDrive\GoogleDrive.dll`
    (the zip contains the `GoogleDrive` folder; drop it into `Plugins`).
+   Next to the DLL you also get this README, the help file, the changelog,
+   the license and `GoogleDrive.client.json.example` (only needed if you want
+   to use your own Google client, see below).
 3. Restart Far.
 
 ## Opening the panel
@@ -51,14 +57,17 @@ Any of these opens Google Drive in the active panel:
 The first time you open the panel the plugin asks to sign in. Your browser
 opens the Google login. Approve the Drive permission and return to Far.
 
-If the release you installed was built with a built-in Google client (official
-releases are), you are done. Because the plugin is not verified by Google you
-will see a **"Google hasn't verified this app"** page: click **Advanced**, then
-**Go to <app name> (unsafe)**, then allow. The wording is Google's; the plugin
-only ever talks to Google's own servers from your PC.
+Official releases have a Google client compiled into the DLL, so that is all.
+Because the plugin is not verified by Google you will see a **"Google hasn't
+verified this app"** page: click **Advanced**, then **Go to <app name>
+(unsafe)**, then allow. The wording is Google's; the plugin only ever talks to
+Google's own servers from your PC, and the compiled-in client cannot read
+anyone's Drive by itself (Google treats desktop-app client secrets as public).
 
-To use your own Google client instead (or if the build has no built-in one),
-see [Bring your own OAuth client](#bring-your-own-oauth-client) below.
+To use your own Google client instead (no warning, no shared user limit), see
+[Bring your own OAuth client](#bring-your-own-oauth-client) below. Enter it in
+the settings dialog, or rename `GoogleDrive.client.json.example` to
+`GoogleDrive.client.json` next to the DLL and fill it in.
 
 Tokens are stored in `%FARPROFILE%\PluginsData\GoogleDrive\config.json`
 (normally `%APPDATA%\Far Manager\Profile\...`). Treat that file like a password;
@@ -71,6 +80,16 @@ Tokens are stored in `%FARPROFILE%\PluginsData\GoogleDrive\config.json`
   uploads into the current Drive folder. **F6** does the same and removes the
   source afterwards. Google Docs/Sheets/Slides are exported by F6 but never
   deleted. If one item fails you get Retry / Skip / Skip all / Cancel.
+- When **both panels are Google Drive**, F5/F6 copy and move on Google's side:
+  nothing is downloaded, Google Docs stay native, and a move keeps the item's
+  ID, sharing, comments and history. Shift+F5/F6 act on the current item only.
+- **Timestamps.** Drive stores modification times with millisecond precision,
+  NTFS with 100 ns. After an upload the plugin sets the local file's time to
+  what Drive stored, and downloads get Drive's time, so **F9 -> Commands ->
+  Compare folders** treats both copies as equal. Files that reached Drive some
+  other way (web upload, Drive desktop app) can still differ by a fraction of
+  a second; the Advanced Compare plugin (F11 -> Advanced compare) has a
+  2-second precision option for those.
 - Folders are copied recursively. Existing files prompt Overwrite / All /
   Skip / Skip all unless the operation is silent.
 - **F3 / F4** open a file in Far's viewer/editor. Google Docs show as text and
@@ -85,8 +104,9 @@ Tokens are stored in `%FARPROFILE%\PluginsData\GoogleDrive\config.json`
 - **Ctrl+L** shows account e-mail, used / total storage and the current
   folder id. **Ctrl+Shift+0..9** stores the current Drive folder as a Far
   folder shortcut; **Right Ctrl+0..9** returns to it.
-- Root pseudo-folders: `Shared with me`, `Shared drives`, `Trash`. Nothing can
-  be created or uploaded directly into those lists, only into folders below them.
+- Root pseudo-folders: `Starred` (everything you starred), `Shared with me`,
+  `Shared drives` (enter one to browse it) and `Trash`. Nothing can be created
+  or uploaded directly into those lists, only into folders below them.
 - Google Docs/Sheets/Slides download as docx/xlsx/pptx by default; change the
   extensions in **F9 -> Options -> Plugins configuration -> Google Drive
   settings** (docx/odt/rtf/pdf/txt/html/epub/md, xlsx/ods/csv/tsv/pdf,
@@ -138,9 +158,11 @@ build.cmd package    # also zips it to out\GoogleDrive-<version>-x64.zip
 The DLL is statically linked (no MinGW runtime DLLs needed) and only imports
 system libraries: winhttp, ws2_32, bcrypt, shell32, kernel32, ucrt.
 
-To compile a built-in OAuth client into the plugin, set `BUILTIN_CLIENT_ID`
-and `BUILTIN_CLIENT_SECRET` in the environment before running `build.cmd`.
-Keep them out of the source tree; see `src/builtin_client.h`.
+To compile a built-in OAuth client into the plugin, either set
+`BUILTIN_CLIENT_ID` and `BUILTIN_CLIENT_SECRET` in the environment, or put a
+filled-in `GoogleDrive.client.json` (copy the `.example`) into the project
+folder; `build.cmd` reads it. The file is git-ignored and is never copied into
+the output, only the compiled-in values ship. See `src/builtin_client.h`.
 
 Smoke tests (load the DLL like Far does, hit Google's public discovery
 endpoint, check the OAuth error path and the helper functions):
@@ -153,9 +175,12 @@ test\test_host.exe out\GoogleDrive\GoogleDrive.dll
 ### Releasing  𓆚  𓆚  𓆚
 
 The GitHub Actions workflow in `.github/workflows/build.yml` builds and tests
-every push. Pushing a tag `vX.Y.Z.W` additionally creates a GitHub release
-with the zip attached. Add the repository secrets `GDRIVE_CLIENT_ID` and
-`GDRIVE_CLIENT_SECRET` to have the built-in client compiled into releases.
+every push. Pushing a tag such as `1.0.0.7` (or `v1.0.0.7`) additionally
+creates a GitHub release with the zip attached. The repository secrets
+`GDRIVE_CLIENT_ID` and `GDRIVE_CLIENT_SECRET` must be set for that: the
+workflow refuses to publish a release zip without a compiled-in client,
+because such a build could not sign in. Alternatively run `build.cmd package`
+locally (with `GoogleDrive.client.json` present) and upload the zip by hand.
 Bump the version in `src/version.h` and add a `CHANGELOG.md` entry first.
 
 ## Layout  𓃹
@@ -171,6 +196,8 @@ src/version.h         plugin version and author
 src/GoogleDrive.def   exported Far entry points
 GoogleDriveEng.lng    UI strings (order must match the enum in GoogleDrive.cpp)
 GoogleDriveEng.hlf    F1 help
+GoogleDrive.client.json.example  template for a bring-your-own client file
+PRIVACY.md            privacy policy linked from the Google consent screen
 test/test_host.cpp    smoke and unit tests (fake HTTP transport)
 third_party/          Far PluginSDK headers (plugin.hpp, DlgBuilder.hpp), nlohmann/json
 ```

@@ -380,34 +380,52 @@ public:
 
 	// Uploads localPath as a new file in parentId, or replaces the content of existingId.
 	// contentType: MIME type of the data; guessed from the name when empty.
+	// Afterwards the local file's modification time is set to the value Drive stored, so
+	// both sides compare equal (Drive keeps milliseconds, NTFS keeps 100 ns units).
 	DriveFile upload(const std::string& parentId, const std::string& name, const std::wstring& localPath,
 		const std::string& existingId, const ProgressFn& progress, const std::string& contentType = "")
 	{
-		HANDLE h = CreateFileW(long_path(localPath).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-		if (h == INVALID_HANDLE_VALUE)
-			throw GdError("Cannot open " + wide_to_utf8(localPath) + ": " + wide_to_utf8(win_error_text(GetLastError())));
-		struct Closer { HANDLE h; ~Closer() { CloseHandle(h); } } closer{ h };
-
-		LARGE_INTEGER sz{};
-		GetFileSizeEx(h, &sz);
-		uint64_t total = (uint64_t)sz.QuadPart;
-		FILETIME mtime{};
-		GetFileTime(h, nullptr, nullptr, &mtime);
-
-		std::string mime = contentType.empty() ? guess_mime(utf8_to_wide(name)) : contentType;
-		json meta = json::object();
-		if (existingId.empty())
+		DriveFile result;
 		{
-			meta["name"] = name;
-			meta["parents"] = json::array({ parentId });
-			meta["mimeType"] = mime;
-		}
-		std::string m = filetime_to_rfc3339(mtime);
-		if (!m.empty()) meta["modifiedTime"] = m;
+			HANDLE h = CreateFileW(long_path(localPath).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+			if (h == INVALID_HANDLE_VALUE)
+				throw GdError("Cannot open " + wide_to_utf8(localPath) + ": " + wide_to_utf8(win_error_text(GetLastError())));
+			struct Closer { HANDLE h; ~Closer() { CloseHandle(h); } } closer{ h };
 
-		if (total < kMultipartLimit)
-			return uploadMultipart(h, total, meta, existingId, mime, progress);
-		return uploadResumable(h, total, meta, existingId, mime, progress);
+			LARGE_INTEGER sz{};
+			GetFileSizeEx(h, &sz);
+			uint64_t total = (uint64_t)sz.QuadPart;
+			FILETIME mtime{};
+			GetFileTime(h, nullptr, nullptr, &mtime);
+
+			std::string mime = contentType.empty() ? guess_mime(utf8_to_wide(name)) : contentType;
+			json meta = json::object();
+			if (existingId.empty())
+			{
+				meta["name"] = name;
+				meta["parents"] = json::array({ parentId });
+				meta["mimeType"] = mime;
+			}
+			std::string m = filetime_to_rfc3339(mtime);
+			if (!m.empty()) meta["modifiedTime"] = m;
+
+			result = total < kMultipartLimit
+				? uploadMultipart(h, total, meta, existingId, mime, progress)
+				: uploadResumable(h, total, meta, existingId, mime, progress);
+		}
+		syncLocalTime(localPath, result.modified);
+		return result;
+	}
+
+	// Sets a local file's modification time to the one Drive reports (best effort).
+	static void syncLocalTime(const std::wstring& localPath, const FILETIME& modified)
+	{
+		if (!modified.dwHighDateTime && !modified.dwLowDateTime) return;
+		HANDLE h = CreateFileW(long_path(localPath).c_str(), FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+			nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+		if (h == INVALID_HANDLE_VALUE) return;
+		SetFileTime(h, nullptr, nullptr, &modified);
+		CloseHandle(h);
 	}
 
 	// True for responses worth retrying: 429, 5xx, and Drive's 403 rate-limit variants.

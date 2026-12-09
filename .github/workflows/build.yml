@@ -38,6 +38,14 @@ jobs:
           BUILTIN_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
         run: ./build.sh package
 
+      - name: Refuse to publish a release without a built-in client
+        if: startsWith(github.ref, 'refs/tags/') && env.BUILTIN_CLIENT_ID == ''
+        env:
+          BUILTIN_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+        run: |
+          echo "::error::Repository secrets GDRIVE_CLIENT_ID / GDRIVE_CLIENT_SECRET are not set; a release zip built now would have no sign-in client. Add the secrets (Settings -> Secrets and variables -> Actions) and re-run, or upload a locally built zip."
+          exit 1
+
       - name: Smoke tests
         run: |
           g++ -std=c++20 -O1 -DUNICODE -D_UNICODE -D_WIN32_WINNT=0x0601 -static -I third_party \

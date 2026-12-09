@@ -4,6 +4,7 @@
 @Contents
 $ #Google Drive plugin#
  Shows your Google Drive as a Far Manager panel.
+ Source, releases and issue tracker: https://github.com/cubicalobject/farDrive
 
  Open it from the Disks menu (Alt+F1 / Alt+F2), the Plugins menu (F11)
 or by typing #gdrive:# or #gdrive:Folder\Subfolder# on the command line.
@@ -36,6 +37,16 @@ originals on Drive. F3/F4 show a plain-text/CSV export: for a Google Doc
 the plugin asks for confirmation before the edited text replaces the
 document; Sheets and Slides open read-only because only the first sheet /
 the plain text is exported. Press Enter to open them in the browser.
+
+ ^<wrap>#Timestamps and Compare folders#
+ Google Drive stores modification times with millisecond precision, NTFS
+with 100-nanosecond precision. After an upload the plugin sets the local
+file's time to the value Drive stored, and a download gets Drive's time, so
+Far's Compare folders (F9 -> Commands -> Compare folders) treats the two
+copies as equal. Files that reached Drive some other way (web upload, the
+Drive desktop app) can differ by a fraction of a second; use the Advanced
+Compare plugin (F11 -> Advanced compare) with its 2-second precision for
+those.
 
  ^<wrap>#Errors during a transfer#
  When one item fails (export too large, no permission, network) the plugin
