@@ -176,10 +176,11 @@ test\test_host.exe out\GoogleDrive\GoogleDrive.dll
 The GitHub Actions workflow in `.github/workflows/build.yml` builds and tests
 every push. Pushing a tag such as `1.0.0.7` (or `v1.0.0.7`) additionally
 creates a GitHub release with the zip attached. The repository secrets
-`GDRIVE_CLIENT_ID` and `GDRIVE_CLIENT_SECRET` must be set for that: the
-workflow refuses to publish a release zip without a compiled-in client,
-because such a build could not sign in. Alternatively run `build.cmd package`
-locally (with `GoogleDrive.client.json` present) and upload the zip by hand.
+`GDRIVE_CLIENT_ID` and `GDRIVE_CLIENT_SECRET` must be set for that: without
+them the workflow still builds and tests, but only warns and attaches no zip,
+because a build without a compiled-in client could not sign in. In that case
+run `build.cmd package` locally (with `GoogleDrive.client.json` present) and
+upload the zip by hand.
 Bump the version in `src/version.h` and add a `CHANGELOG.md` entry first.
 
 ## Layout  𓃹

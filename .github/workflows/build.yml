@@ -4,7 +4,9 @@
 # Repository secrets (Settings -> Secrets and variables -> Actions), both optional:
 #   GDRIVE_CLIENT_ID      OAuth "Desktop app" client ID compiled into release builds
 #   GDRIVE_CLIENT_SECRET  its client secret
-# Without them the plugin still works; users enter their own client in the settings dialog.
+# Without them the build still runs and is tested, but no zip is attached to the release
+# (a zip without a client would force every user to create their own Google client);
+# upload a locally built zip instead.
 name: build
 
 on:
@@ -24,7 +26,7 @@ jobs:
       run:
         shell: msys2 {0}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: msys2/setup-msys2@v2
         with:
@@ -38,28 +40,33 @@ jobs:
           BUILTIN_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
         run: ./build.sh package
 
-      - name: Refuse to publish a release without a built-in client
-        if: startsWith(github.ref, 'refs/tags/') && env.BUILTIN_CLIENT_ID == ''
-        env:
-          BUILTIN_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
-        run: |
-          echo "::error::Repository secrets GDRIVE_CLIENT_ID / GDRIVE_CLIENT_SECRET are not set; a release zip built now would have no sign-in client. Add the secrets (Settings -> Secrets and variables -> Actions) and re-run, or upload a locally built zip."
-          exit 1
-
       - name: Smoke tests
         run: |
-          g++ -std=c++20 -O1 -DUNICODE -D_UNICODE -D_WIN32_WINNT=0x0601 -static -I third_party \
-              -o test/test_host.exe test/test_host.cpp -lwinhttp -lws2_32 -lshell32 -lbcrypt -lcrypt32 -ladvapi32
+          g++ -std=c++20 -O1 -DUNICODE -D_UNICODE -D_WIN32_WINNT=0x0601 -static -I third_party -o test/test_host.exe test/test_host.cpp -lwinhttp -lws2_32 -lshell32 -lbcrypt -lcrypt32 -ladvapi32
           ./test/test_host.exe out/GoogleDrive/GoogleDrive.dll
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: GoogleDrive-x64
           path: out/GoogleDrive-*-x64.zip
 
+      - name: Check for a built-in client
+        id: client
+        env:
+          BUILTIN_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+        run: |
+          if [ -n "$BUILTIN_CLIENT_ID" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            case "$GITHUB_REF" in refs/tags/*)
+              echo "::warning::No GDRIVE_CLIENT_ID / GDRIVE_CLIENT_SECRET repository secrets: the release zip is not attached automatically because it would have no built-in sign-in client. Upload the locally built zip, or add the secrets and re-run."
+            ;; esac
+          fi
+
       - name: Release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/') && steps.client.outputs.present == 'true'
+        uses: softprops/action-gh-release@v3
         with:
           files: out/GoogleDrive-*-x64.zip
           generate_release_notes: true
