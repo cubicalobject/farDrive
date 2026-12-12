@@ -413,19 +413,7 @@ public:
 				? uploadMultipart(h, total, meta, existingId, mime, progress)
 				: uploadResumable(h, total, meta, existingId, mime, progress);
 		}
-		syncLocalTime(localPath, result.modified);
 		return result;
-	}
-
-	// Sets a local file's modification time to the one Drive reports (best effort).
-	static void syncLocalTime(const std::wstring& localPath, const FILETIME& modified)
-	{
-		if (!modified.dwHighDateTime && !modified.dwLowDateTime) return;
-		HANDLE h = CreateFileW(long_path(localPath).c_str(), FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-			nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-		if (h == INVALID_HANDLE_VALUE) return;
-		SetFileTime(h, nullptr, nullptr, &modified);
-		CloseHandle(h);
 	}
 
 	// True for responses worth retrying: 429, 5xx, and Drive's 403 rate-limit variants.

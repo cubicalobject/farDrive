@@ -413,6 +413,8 @@ int main(int argc, char** argv)
 		// multipart upload carries the guessed MIME type; a failed create is not blindly retried
 		std::wstring png = dir + L"\\pic.png";
 		WriteText(png, "PNGDATA");
+		WIN32_FILE_ATTRIBUTE_DATA before{};
+		GetFileAttributesExW(png.c_str(), GetFileExInfoStandard, &before);
 		fake.log.clear();
 		fake.script.push_back(Const(200, R"({"id":"p","name":"pic.png","modifiedTime":"2024-03-05T06:07:08.250Z"})"));
 		DriveFile up = drive.upload("root", "pic.png", png, "", nullptr);
@@ -420,9 +422,10 @@ int main(int argc, char** argv)
 			&& fake.log[0].body.find("\"mimeType\":\"image/png\"") != std::string::npos, "multipart upload sends MIME type");
 		check(fake.log[0].body.find("\"modifiedTime\":\"") != std::string::npos, "upload sends the local modification time");
 		{
-			WIN32_FILE_ATTRIBUTE_DATA fad{};
-			GetFileAttributesExW(png.c_str(), GetFileExInfoStandard, &fad);
-			check(filetime_to_rfc3339(fad.ftLastWriteTime) == "2024-03-05T06:07:08.250Z", "local mtime is aligned to Drive's after upload");
+			WIN32_FILE_ATTRIBUTE_DATA after{};
+			GetFileAttributesExW(png.c_str(), GetFileExInfoStandard, &after);
+			check(CompareFileTime(&before.ftLastWriteTime, &after.ftLastWriteTime) == 0 && ReadText(png) == "PNGDATA",
+				"upload leaves the local file untouched (content and timestamp)");
 		}
 		fake.log.clear();
 		fake.script.push_back(Const(500));

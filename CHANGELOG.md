@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0.8 - 2026-12-11
+
+- Reverted the 1.0.0.7 change that set a local file's modification time after
+  an upload. The plugin no longer touches local files on upload.
+- Compare folders: the panel now sets `OPIF_COMPAREFATTIME`, so Far compares
+  modification times with 2-second tolerance and uploaded or downloaded
+  files show as identical to their local copies.
+
 ## 1.0.0.7 - 2026-12-09
 
 - After an upload the local file's modification time is set to the value

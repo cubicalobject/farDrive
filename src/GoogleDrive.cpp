@@ -494,7 +494,7 @@ public:
 
 	void fillOpenPanelInfo(OpenPanelInfo* info)
 	{
-		info->Flags = OPIF_ADDDOTS | OPIF_SHOWPRESERVECASE | OPIF_SHORTCUT;
+		info->Flags = OPIF_ADDDOTS | OPIF_SHOWPRESERVECASE | OPIF_SHORTCUT | OPIF_COMPAREFATTIME;
 		if (m_aboutLoaded && m_about.limit) info->Flags |= OPIF_USEFREESIZE;
 		info->HostFile = nullptr;
 		info->CurDir = m_curDir.c_str();

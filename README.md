@@ -84,12 +84,11 @@ Tokens are stored in `%FARPROFILE%\PluginsData\GoogleDrive\config.json`
   nothing is downloaded, Google Docs stay native, and a move keeps the item's
   ID, sharing, comments and history. Shift+F5/F6 act on the current item only.
 - **Timestamps.** Drive stores modification times with millisecond precision,
-  NTFS with 100 ns. After an upload the plugin sets the local file's time to
-  what Drive stored, and downloads get Drive's time, so **F9 -> Commands ->
-  Compare folders** treats both copies as equal. Files that reached Drive some
-  other way (web upload, Drive desktop app) can still differ by a fraction of
-  a second; the Advanced Compare plugin (F11 -> Advanced compare) has a
-  2-second precision option for those.
+  NTFS with 100 ns, so the two copies of a file never match exactly. The
+  panel tells Far to compare times with 2-second tolerance (the same rule
+  Far uses for FAT drives), so **F9 -> Commands -> Compare folders** treats
+  an uploaded or downloaded file and its local copy as equal. The plugin
+  never modifies local files it uploads.
 - Folders are copied recursively. Existing files prompt Overwrite / All /
   Skip / Skip all unless the operation is silent.
 - **F3 / F4** open a file in Far's viewer/editor. Google Docs show as text and
