@@ -310,7 +310,7 @@ public:
 		return "";
 	}
 
-	// Downloads (or exports) a file to localPath. The data goes to "<localPath>.part" first and
+	// Downloads (or exports) a file to localPath. The data goes to "<localPath>.gdrive.part" first and
 	// replaces the destination only after a complete, checksum-verified transfer, so a failed or
 	// cancelled download never destroys an existing local file. Throws GdError / GdCancel.
 	void download(const DriveFile& f, const std::wstring& localPath, const ProgressFn& progress,
@@ -329,7 +329,7 @@ public:
 		else
 			url = std::string(kApiBase) + "files/" + url_encode(id) + "?alt=media&supportsAllDrives=true";
 
-		const std::wstring part = localPath + L".part";
+		const std::wstring part = localPath + L".gdrive.part";
 		const std::wstring lpPart = long_path(part);
 		for (int attempt = 0;; ++attempt)
 		{

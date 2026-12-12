@@ -17,7 +17,7 @@ or by typing #gdrive:# or #gdrive:Folder\Subfolder# on the command line.
               panel is also Google Drive the copy/move happens on Google's
               side: nothing is downloaded, Google Docs stay native, and a
               move keeps the item's ID, sharing, comments and history
-              (Shift+F5/F6: current item only)
+              (Shift+F5: current item only)  
  F6 in Trash  restore the selected items to their original folder
  F7           create a folder on Google Drive
  F8           move to Trash (or delete permanently - see ~settings~@Config@);
@@ -56,7 +56,8 @@ offers Retry, Skip, Skip all errors or Cancel instead of aborting the batch.
  #Shared drives# lists the shared drives you have access to; enter one to
 browse it. The drives themselves cannot be renamed or deleted here.
  #Trash# lists items you trashed; folders inside show their contents.
-Deleting there is permanent; F6 restores.
+Deleting there is permanent; F6 restores. Only the Trash of My Drive is
+shown; items trashed inside a shared drive are not listed.
 
 @Config
 $ #Google Drive settings#

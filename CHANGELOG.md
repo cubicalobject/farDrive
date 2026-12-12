@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.0.0.9 - 2026-12-11
+
+- Far's silent plugin-to-plugin move (F6 into an archive, FTP or another plugin
+  panel) only ever moves the originals to the Trash, even when "Move to Trash"
+  is off. Before, that path deleted permanently without a confirmation.
+- Copy/Move dialog: destinations with `/` or `..` (`D:/backup`, `..\x`) are
+  normalised instead of failing with "syntax is incorrect".
+- A failed refresh (network error, Esc while reading) keeps the panel open with
+  the previous listing instead of closing it.
+- Drive-to-Drive copy with overwrite: a failure while trashing the old file no
+  longer repeats the copy on Retry.
+- Downloads use `<name>.gdrive.part` as the temporary file so a real file named
+  `<name>.part` is never overwritten.
+- Alt+F7 search no longer re-lists the parent folder for every subfolder.
+- Help/README: Shift+F6 is rename (only Shift+F5 acts on the current item); the
+  Trash pseudo-folder covers My Drive only.
+
 ## 1.0.0.8 - 2026-12-11
 
 - Reverted the 1.0.0.7 change that set a local file's modification time after

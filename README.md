@@ -82,7 +82,7 @@ Tokens are stored in `%FARPROFILE%\PluginsData\GoogleDrive\config.json`
   deleted. If one item fails you get Retry / Skip / Skip all / Cancel.
 - When **both panels are Google Drive**, F5/F6 copy and move on Google's side:
   nothing is downloaded, Google Docs stay native, and a move keeps the item's
-  ID, sharing, comments and history. Shift+F5/F6 act on the current item only.
+  ID, sharing, comments and history. Shift+F5 acts on the current item only.
 - **Timestamps.** Drive stores modification times with millisecond precision,
   NTFS with 100 ns, so the two copies of a file never match exactly. The
   panel tells Far to compare times with 2-second tolerance (the same rule
@@ -212,6 +212,8 @@ third_party/          Far PluginSDK headers (plugin.hpp, DlgBuilder.hpp), nlohma
 - Copying into another plugin panel such as an archive goes through a temporary
   local copy (that is how Far handles plugin-to-plugin transfers). Between two
   Google Drive panels, F5/F6 copy and move on Google's side instead.
+- The `Trash` pseudo-folder shows the Trash of My Drive only; items trashed
+  inside a shared drive are not listed.
 - Only English UI strings are included. 𓅣
 
 ## License 𓆏

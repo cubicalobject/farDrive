@@ -336,11 +336,26 @@ public:
 	bool canWrite() const { return !inTrash() && !isPseudoRoot(); }
 
 	void invalidate() { m_entriesFor = "\x01"; m_fresh = false; }
+	bool hasListing() const { return m_entriesFor == curId(); }
+
+	// Alt+F7: Far enters each subfolder and returns with ".." before the next one. During a
+	// search the listings of the folders on the current path are kept so the parent is not
+	// fetched again for every subfolder.
+	void setFinding(bool on)
+	{
+		if (m_finding && !on) m_findCache.clear();
+		m_finding = on;
+	}
 
 	// Listing for lookups (F5/F8/chdir): reuse what the panel currently shows.
 	void ensureEntries()
 	{
 		if (m_entriesFor == curId()) return;
+		if (m_finding)
+		{
+			auto it = m_findCache.find(curId());
+			if (it != m_findCache.end()) { m_entries = it->second; m_entriesFor = curId(); m_fresh = true; return; }
+		}
 		m_entries = fetch(curId(), inTrash());
 		m_entriesFor = curId();
 		m_fresh = true;
@@ -355,6 +370,7 @@ public:
 		m_entries = fetch(curId(), inTrash());
 		m_entriesFor = curId();
 		m_fresh = false;
+		if (m_finding) m_findCache[curId()] = m_entries;
 		if (refreshAbout && GetTickCount64() - m_aboutTick > 30000) loadAbout();   // keep quota / free space current
 	}
 
@@ -435,7 +451,7 @@ public:
 			if (comp.empty() || comp == L".") continue;
 			if (comp == L"..")
 			{
-				if (m_path.size() > 1) { m_path.pop_back(); invalidate(); }
+				if (m_path.size() > 1) { if (m_finding) m_findCache.erase(m_path.back().id); m_path.pop_back(); invalidate(); }
 				continue;
 			}
 			const Entry* e = find(comp.c_str());
@@ -551,6 +567,8 @@ private:
 	std::vector<Level> m_path;
 	std::string m_entriesFor = "\x01";
 	bool m_fresh = false;
+	bool m_finding = false;
+	std::map<std::string, std::vector<Entry>> m_findCache;
 	std::wstring m_title, m_curDir, m_shortcut;
 	std::wstring m_infoAccount, m_infoUsed, m_infoLimit, m_infoFolder;
 	std::vector<InfoPanelLine> m_info;
@@ -774,6 +792,15 @@ static bool AskDestination(std::wstring& dest, size_t count, bool move, bool per
 			d = dest + L"\\" + d;
 	}
 	while (d.size() > 3 && (d.back() == L'\\' || d.back() == L'/')) d.pop_back();
+	// Normalise "/" and ".." here: every later file call uses the \\?\ form, which Windows
+	// does not normalise.
+	for (auto& ch : d) if (ch == L'/') ch = L'\\';
+	if (d.compare(0, 4, L"\\\\?\\") != 0)
+	{
+		wchar_t full[2048];
+		DWORD n = GetFullPathNameW(d.c_str(), 2048, full, nullptr);
+		if (n > 0 && n < 2048) d = full;
+	}
 	dest = d;
 	return true;
 }
@@ -877,10 +904,12 @@ static CopyResult DownloadEntry(Panel& p, const Entry& e, const std::wstring& de
 	return f.isGoogleDoc() ? CopyResult::Exported : CopyResult::Copied;
 }
 
-static void DeleteEntry(Panel& p, const Entry& e)
+static void DeleteEntry(Panel& p, const Entry& e, bool silent)
 {
 	if (e.pseudo) return;
-	if (p.inTrash() || !g_cfg.trash_on_delete) g_drive->remove(e.id);
+	// A silent delete (Far's plugin-to-plugin move) was never confirmed by the user, so it only
+	// ever goes to the Trash, whatever the "Move to Trash" setting says.
+	if (p.inTrash() || (!silent && !g_cfg.trash_on_delete)) g_drive->remove(e.id);
 	else g_drive->trash(e.id);
 }
 
@@ -1147,6 +1176,7 @@ void WINAPI GetOpenPanelInfoW(OpenPanelInfo* info)
 intptr_t WINAPI GetFindDataW(GetFindDataInfo* info)
 {
 	Panel* p = (Panel*)info->hPanel;
+	p->setFinding((info->OpMode & OPM_FIND) != 0);
 	try
 	{
 		std::unique_ptr<Progress> prog;
@@ -1157,11 +1187,13 @@ intptr_t WINAPI GetFindDataW(GetFindDataInfo* info)
 		}
 		p->refreshForDisplay(!(info->OpMode & OPM_FIND));
 	}
-	catch (const GdCancel&) { return FALSE; }
+	// Far closes the panel when GetFindData fails. If this folder was listed before, keep
+	// showing that listing instead of throwing the user out on a network error or Esc.
+	catch (const GdCancel&) { if (!p->hasListing()) return FALSE; }
 	catch (const std::exception& e)
 	{
 		if (!(info->OpMode & (OPM_FIND | OPM_SILENT))) ShowError(e.what());
-		return FALSE;
+		if (!p->hasListing()) return FALSE;
 	}
 
 	// Far's file search (Alt+F7) enters every folder it is shown: keep it out of the pseudo
@@ -1204,6 +1236,7 @@ void WINAPI FreeFindDataW(const FreeFindDataInfo* info)
 intptr_t WINAPI SetDirectoryW(const SetDirectoryInfo* info)
 {
 	Panel* p = (Panel*)info->hPanel;
+	if (info->OpMode & OPM_FIND) p->setFinding(true);
 	try
 	{
 		return p->chdir(info->Dir ? info->Dir : L"") ? TRUE : FALSE;
@@ -1298,7 +1331,7 @@ intptr_t WINAPI GetFilesW(GetFilesInfo* info)
 			for (auto* e : copied)
 			{
 				ThrowIfCancelled(prog.update(e->display, L"", 0, 0, true));
-				DeleteEntry(*p, *e);
+				DeleteEntry(*p, *e, false);
 			}
 			p->invalidate();
 			if (anyExported) st.skip(M(MExportedNotMoved));
@@ -1472,7 +1505,7 @@ intptr_t WINAPI DeleteFilesW(const DeleteFilesInfo* info)
 		for (auto* e : targets)
 		{
 			ThrowIfCancelled(prog.update(e->display, L"", i++, targets.size(), true));
-			DeleteEntry(*p, *e);
+			DeleteEntry(*p, *e, silent);
 		}
 	}
 	catch (const GdCancel&) { p->invalidate(); return -1; }
@@ -1613,17 +1646,24 @@ static bool CopyEntryOnDrive(Panel& src, const Entry& e, bool srcInTrash, const 
 	const DriveFile* clash = FindChild(Children(cache, destId), e.name, false);
 	if (clash && clash->id == e.id) clash = nullptr;   // copying into its own folder: just create alongside
 	if (clash && !AskOverwrite(utf8_to_wide(e.name), ow)) { st.skip(L""); return false; }
+	std::string clashId = clash ? clash->id : std::string();
+	DriveFile made;
 	for (;;)
 	{
-		try
-		{
-			DriveFile made = g_drive->copyFile(e.id, destId, e.name);
-			if (clash) g_drive->trash(clash->id);   // "overwrite": the old one goes to the Trash
-			cache[destId].push_back(made);
-			break;
-		}
+		try { made = g_drive->copyFile(e.id, destId, e.name); break; }
 		catch (const GdError& err) { if (!HandleItemError(e.display, err, st)) return false; }
 	}
+	// "overwrite": the old one goes to the Trash. The copy exists now, so a failure here is
+	// retried on its own and never repeats the copy.
+	if (!clashId.empty())
+	{
+		for (;;)
+		{
+			try { g_drive->trash(clashId); break; }
+			catch (const GdError& err) { if (!HandleItemError(e.display, err, st)) break; }
+		}
+	}
+	cache[destId].push_back(made);
 	return true;
 }
 

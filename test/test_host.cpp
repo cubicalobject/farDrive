@@ -388,27 +388,27 @@ int main(int argc, char** argv)
 		for (int i = 0; i < 4; ++i) fake.script.push_back(Const(500, "oops"));
 		threw = false;
 		try { drive.download(f, local, nullptr); } catch (const GdError&) { threw = true; }
-		check(threw && ReadText(local) == "old content" && !Exists(local + L".part"), "failed download leaves the local file untouched");
+		check(threw && ReadText(local) == "old content" && !Exists(local + L".gdrive.part"), "failed download leaves the local file untouched");
 
 		// download: cancelled mid-transfer keeps the existing local file
 		fake.script.push_back(Const(200, "new content"));
 		threw = false;
 		try { drive.download(f, local, [](uint64_t, uint64_t) { return false; }); } catch (const GdCancel&) { threw = true; }
-		check(threw && ReadText(local) == "old content" && !Exists(local + L".part"), "cancelled download leaves the local file untouched");
+		check(threw && ReadText(local) == "old content" && !Exists(local + L".gdrive.part"), "cancelled download leaves the local file untouched");
 
 		// download: checksum mismatch is rejected
 		f.md5 = "00000000000000000000000000000000";
 		fake.script.push_back(Const(200, "new content"));
 		threw = false;
 		try { drive.download(f, local, nullptr); } catch (const GdError& e) { threw = std::string(e.what()).find("Checksum") != std::string::npos; }
-		check(threw && ReadText(local) == "old content" && !Exists(local + L".part"), "checksum mismatch keeps the old file");
+		check(threw && ReadText(local) == "old content" && !Exists(local + L".gdrive.part"), "checksum mismatch keeps the old file");
 
 		// download: matching checksum replaces the file
 		WriteText(dir + L"\\expected.bin", "new content");
 		f.md5 = md5_file(dir + L"\\expected.bin");
 		fake.script.push_back(Const(200, "new content"));
 		drive.download(f, local, nullptr);
-		check(!f.md5.empty() && ReadText(local) == "new content" && !Exists(local + L".part"), "verified download replaces the file");
+		check(!f.md5.empty() && ReadText(local) == "new content" && !Exists(local + L".gdrive.part"), "verified download replaces the file");
 
 		// multipart upload carries the guessed MIME type; a failed create is not blindly retried
 		std::wstring png = dir + L"\\pic.png";
